@@ -1,0 +1,35 @@
+{
+  "start": "rynek",
+  "rooms": {
+    "rynek": {
+      "name": "Ryneczek",
+      "description": "Brukowany plac w centrum miasta. Wokół stoją kamienice, a na środku szumi fontanna.",
+      "exits": {
+        "polnoc": "karczma",
+        "wschod": "brama",
+        "zachod": "las"
+      }
+    },
+    "karczma": {
+      "name": "Karczma Przy Jednorożcu",
+      "description": "Ciepłe wnętrze pachnące pieczonym mięsem i piwem. W kącie trzaska kominek.",
+      "exits": {
+        "poludnie": "rynek"
+      }
+    },
+    "brama": {
+      "name": "Wschodnia Brama",
+      "description": "Wysokie kamienne wrota strzegące wjazdu do miasta. Na murach widać strażników.",
+      "exits": {
+        "zachod": "rynek"
+      }
+    },
+    "las": {
+      "name": "Mroczny Las",
+      "description": "Gęste korony drzew tłumią światło dnia. Ścieżka wije się między mchem i paprociami.",
+      "exits": {
+        "wschod": "rynek"
+      }
+    }
+  }
+}
