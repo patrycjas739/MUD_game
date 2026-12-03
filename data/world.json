@@ -3,7 +3,7 @@
   "rooms": {
     "rynek": {
       "name": "Ryneczek",
-      "description": "Brukowany plac w centrum miasta. Wokół stoją kamienice, a na środku szumi fontanna.",
+      "description": "Brukowany plac w centrum miasta. Wokół stoją kamienice, a na środku szumi serowa fontanna.",
       "exits": {
         "polnoc": "karczma",
         "wschod": "brama",
