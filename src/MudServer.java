@@ -6,7 +6,13 @@ import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -48,9 +54,12 @@ public class MudServer {
         }
     }
 
+    private record CachedAddrResponse(int seq, List<String> responses) {}
+
     private String startRoomId = "rynek";
     private final Map<String, Room> rooms = new LinkedHashMap<>();
     private final Map<SocketAddress, Player> playersByAddr = new ConcurrentHashMap<>();
+    private final Map<SocketAddress, CachedAddrResponse> preJoinCache = new ConcurrentHashMap<>();
     private final Set<String> activeNicks = ConcurrentHashMap.newKeySet();
     private final AtomicInteger stateVersionCounter = new AtomicInteger(1);
     private final AtomicLong eventIdCounter = new AtomicLong(1);
@@ -203,16 +212,26 @@ public class MudServer {
             existing.lastSeenMs = now;
         }
 
-        if (existing != null && isCriticalCommand(type)) {
-            if (seq == existing.lastSeq && !existing.lastResponses.isEmpty()) {
-                for (String cached : existing.lastResponses) {
-                    sendJson(socket, cached, sender);
+        if (isCriticalCommand(type)) {
+            if (existing != null) {
+                if (seq == existing.lastSeq && !existing.lastResponses.isEmpty()) {
+                    for (String cached : existing.lastResponses) {
+                        sendJson(socket, cached, sender);
+                    }
+                    return;
                 }
-                return;
-            }
-            if (seq < existing.lastSeq) {
-                sendJson(socket, errJson(seq, "Starszy numer sekwencyjny"), sender);
-                return;
+                if (seq < existing.lastSeq) {
+                    sendJson(socket, errJson(seq, "Starszy numer sekwencyjny"), sender);
+                    return;
+                }
+            } else {
+                CachedAddrResponse cachedPre = preJoinCache.get(sender);
+                if (cachedPre != null && seq == cachedPre.seq() && !cachedPre.responses().isEmpty()) {
+                    for (String cached : cachedPre.responses()) {
+                        sendJson(socket, cached, sender);
+                    }
+                    return;
+                }
             }
         }
 
@@ -237,7 +256,9 @@ public class MudServer {
     private void handleJoin(DatagramSocket socket, SocketAddress sender, int seq, String nickInput, long now) {
         String nick = nickInput.trim();
         if (nick.isEmpty()) {
-            sendJson(socket, errJson(seq, "Nick nie może być pusty"), sender);
+            String err = errJson(seq, "Nick nie może być pusty");
+            preJoinCache.put(sender, new CachedAddrResponse(seq, List.of(err)));
+            sendJson(socket, err, sender);
             return;
         }
         if (playersByAddr.containsKey(sender)) {
@@ -245,7 +266,9 @@ public class MudServer {
             return;
         }
         if (!activeNicks.add(nick)) {
-            sendJson(socket, errJson(seq, "Nick zajęty"), sender);
+            String err = errJson(seq, "Nick zajęty");
+            preJoinCache.put(sender, new CachedAddrResponse(seq, List.of(err)));
+            sendJson(socket, err, sender);
             return;
         }
 
@@ -256,6 +279,7 @@ public class MudServer {
                 + "\",\"message\":\"Witaj, " + escapeJson(nick) + "!\",\"state\":" + stateObj(p.roomId, ver) + "}";
         p.lastResponses = List.of(okMsg);
         playersByAddr.put(sender, p);
+        preJoinCache.put(sender, new CachedAddrResponse(seq, List.of(okMsg)));
 
         sendJson(socket, okMsg, sender);
         broadcastEvent(socket, p.roomId, nick + " wchodzi do lokacji.", sender);
@@ -267,15 +291,18 @@ public class MudServer {
             return;
         }
         String nick = existing.nick;
-        String roomId = existing.roomId;
         removePlayer(socket, existing, nick + " opuszcza grę.");
         sendJson(socket, ackJson(seq), sender);
     }
 
     private void handleMove(DatagramSocket socket, Player p, int seq, String direction) {
         Room current = rooms.get(p.roomId);
+        if (current == null) {
+            sendJson(socket, errJson(seq, "Błąd bieżącej lokacji gracza"), p.address);
+            return;
+        }
         String targetRoomId = current.exits.get(direction);
-        if (targetRoomId == null) {
+        if (targetRoomId == null || !rooms.containsKey(targetRoomId)) {
             sendJson(socket, errJson(seq, "Brak wyjścia w kierunku: " + direction), p.address);
             return;
         }
@@ -328,6 +355,7 @@ public class MudServer {
     private void removePlayer(DatagramSocket socket, Player p, String roomNotice) {
         if (playersByAddr.remove(p.address, p)) {
             activeNicks.remove(p.nick);
+            preJoinCache.remove(p.address);
             broadcastEvent(socket, p.roomId, roomNotice, p.address);
         }
     }
@@ -415,7 +443,8 @@ public class MudServer {
     private void sendJson(DatagramSocket socket, String text, SocketAddress target) {
         byte[] data = text.getBytes(StandardCharsets.UTF_8);
         if (data.length > MAX_PAYLOAD_BYTES) {
-            data = Arrays.copyOf(data, MAX_PAYLOAD_BYTES);
+            System.err.println("Pominięto datagram do " + target + " – przekroczono limit " + MAX_PAYLOAD_BYTES + " B (" + data.length + " B)");
+            return;
         }
         int copies = shouldSimulate(dupPercent) ? 2 : 1;
         for (int i = 0; i < copies; i++) {
