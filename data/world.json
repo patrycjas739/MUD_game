@@ -12,21 +12,21 @@
     },
     "karczma": {
       "name": "Karczma Przy Jednorożcu",
-      "description": "Ciepłe wnętrze pachnące pieczonym mięsem i piwem. W kącie trzaska kominek.",
+      "description": "Ciepłe wnętrze pachnące pieczonym mięsem i piwem. W kącie trzaska kominek, a za oknem chodzą jednorożce.",
       "exits": {
         "poludnie": "rynek"
       }
     },
     "brama": {
       "name": "Wschodnia Brama",
-      "description": "Wysokie kamienne wrota strzegące wjazdu do miasta. Na murach widać strażników.",
+      "description": "Wysokie kamienne wrota strzegące wjazdu do miasta. Na murach widać strażników, grających w kości.",
       "exits": {
         "zachod": "rynek"
       }
     },
     "las": {
       "name": "Mroczny Las",
-      "description": "Gęste korony drzew tłumią światło dnia. Ścieżka wije się między mchem i paprociami.",
+      "description": "Gęste korony drzew tłumią światło dnia. Ścieżka prowadzi między mchem i paprociami. Z daleka słychać śmiechy mrocznych wróżek.",
       "exits": {
         "wschod": "rynek"
       }
